@@ -1,0 +1,1083 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Clinic CRM — Procedures &amp; appointments</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+
+    <header class="app-header">
+      <h1>Your clinic</h1>
+      <p class="tagline">Pick procedures with buttons, set prices, book time slots</p>
+    </header>
+
+    <div class="action-strip" aria-label="Quick tools">
+      <button type="button" class="btn-mini" id="tool-today">Jump: today</button>
+      <button type="button" class="btn-mini" id="tool-tomorrow">Jump: tomorrow</button>
+      <button type="button" class="btn-mini" id="tool-week">Jump: +7 days</button>
+      <button type="button" class="btn-mini" id="tool-early">Time: early (9:00)</button>
+      <button type="button" class="btn-mini" id="tool-lunch">Time: lunch (12:30)</button>
+      <button type="button" class="btn-mini" id="tool-late">Time: late (17:00)</button>
+      <button type="button" class="btn-mini" id="tool-clear-appt">Clear form</button>
+      <button type="button" class="btn-mini" id="tool-export">Export JSON</button>
+      <label class="btn-mini" style="cursor: pointer">
+        Import JSON
+        <input type="file" id="tool-import" accept=".json,application/json" class="visually-hidden" />
+      </label>
+      <button type="button" class="btn-mini" id="tool-seed">Reload demo procedures</button>
+    </div>
+
+    <div class="layout">
+      <nav class="tabs" role="tablist" aria-label="Main sections">
+        <button
+          type="button"
+          class="tab"
+          role="tab"
+          id="tab-appts"
+          aria-selected="true"
+          aria-controls="panel-appts"
+        >
+          Appointments
+        </button>
+        <button
+          type="button"
+          class="tab"
+          role="tab"
+          id="tab-procedures"
+          aria-selected="false"
+          aria-controls="panel-procedures"
+        >
+          Procedures &amp; prices
+        </button>
+      </nav>
+
+      <section class="summary-strip" aria-label="Clinic overview">
+        <div class="summary-card">
+          <span class="summary-value" id="stat-upcoming">0</span>
+          <span class="summary-label">Upcoming</span>
+        </div>
+        <div class="summary-card">
+          <span class="summary-value" id="stat-today">0</span>
+          <span class="summary-label">Today</span>
+        </div>
+        <div class="summary-card">
+          <span class="summary-value" id="stat-procedures">0</span>
+          <span class="summary-label">Procedures</span>
+        </div>
+      </section>
+
+      <main id="main">
+        <section
+          id="panel-appts"
+          class="panel active"
+          role="tabpanel"
+          aria-labelledby="tab-appts"
+        >
+          <div class="card">
+            <h2>New appointment</h2>
+            <p class="subhead">1 · Choose a procedure (tap a chip)</p>
+            <div class="search-control">
+              <label for="procedure-search">Search procedures</label>
+              <input id="procedure-search" type="search" placeholder="Search by treatment name" autocomplete="off" />
+            </div>
+            <div class="cat-row" id="appt-cat-filters" aria-label="Filter procedures"></div>
+            <div id="selected-procedure-banner" class="selected-banner" hidden></div>
+            <input type="hidden" id="selected-procedure-id" value="" />
+            <div class="chip-scroll" id="procedure-chip-host"></div>
+
+            <p class="subhead">2 · Date — quick picks</p>
+            <div class="date-quick" id="date-quick-bar"></div>
+            <div class="form-grid two">
+              <div>
+                <label for="appt-date">Date</label>
+                <input id="appt-date" name="date" type="date" required />
+              </div>
+              <div>
+                <label for="appt-time">Time (or use slots below)</label>
+                <input id="appt-time" name="time" type="time" required />
+              </div>
+            </div>
+
+            <p class="subhead">3 · Time slots — every 15 minutes</p>
+            <div class="slot-row" id="slot-bar" aria-label="Common start times"></div>
+
+            <p class="subhead">4 · Client</p>
+            <form id="appt-form" class="form-grid two">
+              <div>
+                <label for="client-name">Client name</label>
+                <input id="client-name" name="clientName" type="text" required autocomplete="name" />
+              </div>
+              <div>
+                <label for="client-phone">Phone</label>
+                <input id="client-phone" name="phone" type="tel" autocomplete="tel" />
+              </div>
+              <div style="grid-column: 1 / -1">
+                <label for="notes">Notes (optional)</label>
+                <textarea id="notes" name="notes" rows="2"></textarea>
+              </div>
+              <div class="form-actions" style="grid-column: 1 / -1">
+                <button type="submit" class="btn btn-primary">Save appointment</button>
+                <p id="appt-form-status" class="form-status" role="status" aria-live="polite"></p>
+              </div>
+            </form>
+          </div>
+
+          <div class="card">
+            <h2>Appointments</h2>
+            <ul id="appt-list" class="appointment-list" aria-live="polite"></ul>
+            <p id="appt-empty" class="empty-state" hidden>No appointments yet.</p>
+          </div>
+        </section>
+
+        <section
+          id="panel-procedures"
+          class="panel"
+          role="tabpanel"
+          aria-labelledby="tab-procedures"
+          hidden
+        >
+          <div class="card">
+            <h2>Procedure catalog</h2>
+            <p class="subhead">Filter table</p>
+            <div class="search-control">
+              <label for="admin-procedure-search">Search catalog</label>
+              <input id="admin-procedure-search" type="search" placeholder="Search by procedure name or price" autocomplete="off" />
+            </div>
+            <div class="cat-row" id="admin-cat-filters" aria-label="Filter table by category"></div>
+
+            <div class="preset-bar">
+              <span class="preset-label">Quick-create procedure (tap to add with price)</span>
+              <div style="display: flex; flex-wrap: wrap; gap: 0.35rem; width: 100%" id="preset-buttons"></div>
+            </div>
+
+            <div class="price-table-wrap">
+              <table class="price-table">
+                <thead>
+                  <tr>
+                    <th>Category</th>
+                    <th>Procedure</th>
+                    <th>Duration</th>
+                    <th>Price</th>
+                    <th class="narrow">Adjust</th>
+                    <th class="narrow"></th>
+                  </tr>
+                </thead>
+                <tbody id="procedure-tbody"></tbody>
+              </table>
+            </div>
+
+            <form id="procedure-add-form" class="add-row-form">
+              <div>
+                <label for="new-proc-name">Custom procedure name</label>
+                <input id="new-proc-name" type="text" placeholder="e.g. Bridal package" autocomplete="off" />
+              </div>
+              <div>
+                <label for="new-proc-price">Price</label>
+                <input id="new-proc-price" type="text" inputmode="decimal" placeholder="120" />
+              </div>
+              <div>
+                <button type="submit" class="btn btn-primary">Add procedure</button>
+              </div>
+            </form>
+            <p class="subhead" style="margin-top: 1rem">Category for new row (tap)</p>
+            <div class="cat-row" id="new-proc-cat-row"></div>
+          </div>
+        </section>
+      </main>
+
+      <p class="hint">
+        Data stays in this browser (local storage). Export occasionally as a backup file.
+      </p>
+    </div>
+
+    <footer class="app-footer">Clinic CRM — procedures, chips &amp; slot buttons</footer>
+
+    <script>
+      (function () {
+        var STORAGE_APPTS = "clinic_crm_appointments_v1";
+        var STORAGE_PROCEDURES = "clinic_crm_procedures_v2";
+        var STORAGE_LEGACY_PRICES = "clinic_crm_prices_v1";
+
+        var CATEGORIES = [
+          { id: "all", label: "All", className: "btn-cat btn-cat-all" },
+          { id: "face", label: "Face", className: "btn-cat btn-cat-face" },
+          { id: "body", label: "Body", className: "btn-cat btn-cat-body" },
+          { id: "nails", label: "Nails", className: "btn-cat btn-cat-nails" },
+          { id: "wax", label: "Hair removal", className: "btn-cat btn-cat-wax" },
+          { id: "brows", label: "Brows &amp; lashes", className: "btn-cat btn-cat-brows" },
+          { id: "inject", label: "Injectable", className: "btn-cat btn-cat-inject" },
+          { id: "other", label: "Other", className: "btn-cat btn-cat-other" },
+        ];
+
+        var CAT_IDS = CATEGORIES.map(function (c) {
+          return c.id;
+        }).filter(function (id) {
+          return id !== "all";
+        });
+
+        function catClass(cat) {
+          return "cat-" + (CAT_IDS.indexOf(cat) >= 0 ? cat : "other");
+        }
+
+        var DEFAULT_PROCEDURES = [
+          { id: "d1", category: "face", name: "Skin consultation", price: "25", duration: "20" },
+          { id: "d2", category: "face", name: "Express facial", price: "55", duration: "30" },
+          { id: "d3", category: "face", name: "Classic facial", price: "85", duration: "60" },
+          { id: "d4", category: "face", name: "Deep cleansing facial", price: "95", duration: "75" },
+          { id: "d5", category: "face", name: "Hydrating mask add-on", price: "18", duration: "15" },
+          { id: "d6", category: "face", name: "Enzyme peel", price: "75", duration: "45" },
+          { id: "d7", category: "face", name: "AHA / BHA peel", price: "95", duration: "45" },
+          { id: "d8", category: "face", name: "Microdermabrasion", price: "110", duration: "50" },
+          { id: "d9", category: "face", name: "LED therapy session", price: "40", duration: "30" },
+          { id: "d10", category: "body", name: "Body scrub", price: "65", duration: "45" },
+          { id: "d11", category: "body", name: "Relaxing back massage", price: "70", duration: "45" },
+          { id: "d12", category: "body", name: "Anti-cellulite massage", price: "85", duration: "60" },
+          { id: "d13", category: "body", name: "Hot stone massage", price: "95", duration: "60" },
+          { id: "d14", category: "body", name: "Body wrap", price: "90", duration: "75" },
+          { id: "d15", category: "nails", name: "Manicure — classic", price: "35", duration: "45" },
+          { id: "d16", category: "nails", name: "Manicure — gel", price: "50", duration: "60" },
+          { id: "d17", category: "nails", name: "Spa manicure", price: "45", duration: "50" },
+          { id: "d18", category: "nails", name: "Pedicure — classic", price: "45", duration: "50" },
+          { id: "d19", category: "nails", name: "Pedicure — gel", price: "65", duration: "70" },
+          { id: "d20", category: "nails", name: "French finish add-on", price: "12", duration: "15" },
+          { id: "d21", category: "wax", name: "Upper lip wax", price: "12", duration: "15" },
+          { id: "d22", category: "wax", name: "Full leg wax", price: "55", duration: "60" },
+          { id: "d23", category: "wax", name: "Underarm wax", price: "18", duration: "20" },
+          { id: "d24", category: "wax", name: "Bikini line wax", price: "28", duration: "25" },
+          { id: "d25", category: "wax", name: "Hollywood / Brazilian", price: "48", duration: "40" },
+          { id: "d26", category: "brows", name: "Brow shaping", price: "18", duration: "25" },
+          { id: "d27", category: "brows", name: "Brow tint", price: "15", duration: "15" },
+          { id: "d28", category: "brows", name: "Lash lift", price: "55", duration: "50" },
+          { id: "d29", category: "brows", name: "Classic lash extensions", price: "75", duration: "90" },
+          { id: "d30", category: "inject", name: "Consultation — injectable", price: "35", duration: "30" },
+          { id: "d31", category: "inject", name: "Mesotherapy session", price: "120", duration: "45" },
+          { id: "d32", category: "inject", name: "Biorevitalization", price: "145", duration: "45" },
+          { id: "d33", category: "other", name: "Gift voucher (any value)", price: "—", duration: "—" },
+          { id: "d34", category: "other", name: "Patch test", price: "0", duration: "20" },
+        ];
+
+        var PRESETS = [
+          { name: "Summer glow facial", category: "face", price: "99", duration: "60" },
+          { name: "Bridal trial makeup", category: "other", price: "85", duration: "90" },
+          { name: "Couples massage (each)", category: "body", price: "75", duration: "45" },
+          { name: "Teen acne facial", category: "face", price: "65", duration: "45" },
+          { name: "Paraffin hand treatment", category: "nails", price: "22", duration: "20" },
+          { name: "Chin wax", category: "wax", price: "10", duration: "10" },
+          { name: "Half leg wax", category: "wax", price: "35", duration: "35" },
+          { name: "Henna brows", category: "brows", price: "35", duration: "40" },
+          { name: "Lash tint", category: "brows", price: "14", duration: "15" },
+          { name: "Hand rejuvenation peel", category: "nails", price: "40", duration: "30" },
+          { name: "Neck & décolleté treatment", category: "face", price: "72", duration: "40" },
+          { name: "Scalp massage add-on", category: "body", price: "20", duration: "15" },
+          { name: "Men's express facial", category: "face", price: "60", duration: "40" },
+          { name: "Camouflage corrector session", category: "inject", price: "90", duration: "40" },
+          { name: "Cryo stick facial", category: "face", price: "48", duration: "30" },
+          { name: "Foot peel mask", category: "nails", price: "38", duration: "35" },
+          { name: "Ear piercing (pair)", category: "other", price: "45", duration: "30" },
+          { name: "Vitamin C infusion facial", category: "face", price: "105", duration: "60" },
+        ];
+
+        function loadJson(key, fallback) {
+          try {
+            var raw = localStorage.getItem(key);
+            if (!raw) return fallback;
+            var parsed = JSON.parse(raw);
+            return Array.isArray(parsed) ? parsed : fallback;
+          } catch (e) {
+            return fallback;
+          }
+        }
+
+        function saveJson(key, data) {
+          localStorage.setItem(key, JSON.stringify(data));
+        }
+
+        function uid() {
+          return "id_" + Math.random().toString(36).slice(2, 11) + Date.now().toString(36);
+        }
+
+        function loadProcedures() {
+          var list = loadJson(STORAGE_PROCEDURES, null);
+          if (list && list.length) return list;
+          var legacy = loadJson(STORAGE_LEGACY_PRICES, []);
+          if (legacy.length) {
+            var migrated = legacy.map(function (p) {
+              return {
+                id: p.id || uid(),
+                category: "other",
+                name: p.name,
+                price: String(p.price != null ? p.price : ""),
+                duration: "",
+              };
+            });
+            saveJson(STORAGE_PROCEDURES, migrated);
+            return migrated;
+          }
+          saveJson(STORAGE_PROCEDURES, DEFAULT_PROCEDURES);
+          return DEFAULT_PROCEDURES.slice();
+        }
+
+        var procedures = loadProcedures();
+        var appointments = loadJson(STORAGE_APPTS, []);
+
+        var filterAppt = "all";
+        var filterAdmin = "all";
+        var searchAppt = "";
+        var searchAdmin = "";
+        var newProcCategory = "face";
+        var selectedProcedureId = "";
+
+        var tabAppts = document.getElementById("tab-appts");
+        var tabProc = document.getElementById("tab-procedures");
+        var panelAppts = document.getElementById("panel-appts");
+        var panelProc = document.getElementById("panel-procedures");
+        var apptCatHost = document.getElementById("appt-cat-filters");
+        var adminCatHost = document.getElementById("admin-cat-filters");
+        var chipHost = document.getElementById("procedure-chip-host");
+        var slotBar = document.getElementById("slot-bar");
+        var dateQuickBar = document.getElementById("date-quick-bar");
+        var banner = document.getElementById("selected-procedure-banner");
+        var hiddenProcId = document.getElementById("selected-procedure-id");
+        var apptForm = document.getElementById("appt-form");
+        var apptList = document.getElementById("appt-list");
+        var apptEmpty = document.getElementById("appt-empty");
+        var tbody = document.getElementById("procedure-tbody");
+        var addForm = document.getElementById("procedure-add-form");
+        var presetHost = document.getElementById("preset-buttons");
+        var newProcCatRow = document.getElementById("new-proc-cat-row");
+        var procSearchInput = document.getElementById("procedure-search");
+        var adminSearchInput = document.getElementById("admin-procedure-search");
+        var formStatus = document.getElementById("appt-form-status");
+        var statUpcoming = document.getElementById("stat-upcoming");
+        var statToday = document.getElementById("stat-today");
+        var statProcedures = document.getElementById("stat-procedures");
+
+        function setTab(which) {
+          var ap = which === "appts";
+          tabAppts.setAttribute("aria-selected", ap);
+          tabProc.setAttribute("aria-selected", !ap);
+          panelAppts.classList.toggle("active", ap);
+          panelProc.classList.toggle("active", !ap);
+          panelAppts.hidden = !ap;
+          panelProc.hidden = ap;
+        }
+
+        tabAppts.addEventListener("click", function () {
+          setTab("appts");
+        });
+        tabProc.addEventListener("click", function () {
+          setTab("procedures");
+        });
+
+        function escapeHtml(s) {
+          var div = document.createElement("div");
+          div.textContent = s == null ? "" : String(s);
+          return div.innerHTML;
+        }
+
+        function escapeAttr(s) {
+          return String(s == null ? "" : s).replace(/"/g, "&quot;");
+        }
+
+        function parsePrice(str) {
+          var n = parseFloat(String(str).replace(",", "."));
+          return isNaN(n) ? 0 : n;
+        }
+
+        function formatMoney(n) {
+          if (isNaN(n)) return "—";
+          return n === Math.floor(n) ? String(Math.round(n)) : n.toFixed(2);
+        }
+
+        function getProcedure(id) {
+          return procedures.find(function (p) {
+            return p.id === id;
+          });
+        }
+
+        function visibleProcedures(forAppt) {
+          var f = forAppt ? filterAppt : filterAdmin;
+          var q = (forAppt ? searchAppt : searchAdmin).trim().toLowerCase();
+          return procedures.filter(function (p) {
+            var matchesCategory = f === "all" || p.category === f;
+            var haystack = [p.name, p.price, p.duration, p.category].join(" ").toLowerCase();
+            var matchesSearch = !q || haystack.indexOf(q) >= 0;
+            return matchesCategory && matchesSearch;
+          });
+        }
+
+        function setFormStatus(message, isError) {
+          formStatus.textContent = message || "";
+          formStatus.classList.toggle("is-error", !!isError);
+        }
+
+        function hasAppointmentConflict(date, time) {
+          return appointments.some(function (a) {
+            return a.date === date && a.time === time;
+          });
+        }
+
+        function renderStats() {
+          var today = new Date().toISOString().slice(0, 10);
+          var upcoming = appointments.filter(function (a) {
+            return !isPastAppointment(a);
+          }).length;
+          var todayCount = appointments.filter(function (a) {
+            return a.date === today;
+          }).length;
+          statUpcoming.textContent = upcoming;
+          statToday.textContent = todayCount;
+          statProcedures.textContent = procedures.length;
+        }
+
+        function renderCategoryRow(host, filterKey, onChange) {
+          host.innerHTML = "";
+          CATEGORIES.forEach(function (c) {
+            var b = document.createElement("button");
+            b.type = "button";
+            b.className = c.className;
+            b.setAttribute("aria-pressed", c.id === filterKey ? "true" : "false");
+            b.dataset.cat = c.id;
+            b.innerHTML = c.label;
+            b.addEventListener("click", function () {
+              onChange(c.id);
+            });
+            host.appendChild(b);
+          });
+        }
+
+        function syncApptCatButtons() {
+          apptCatHost.querySelectorAll(".btn-cat").forEach(function (b) {
+            b.setAttribute("aria-pressed", b.dataset.cat === filterAppt ? "true" : "false");
+          });
+        }
+
+        function syncAdminCatButtons() {
+          adminCatHost.querySelectorAll(".btn-cat").forEach(function (b) {
+            b.setAttribute("aria-pressed", b.dataset.cat === filterAdmin ? "true" : "false");
+          });
+        }
+
+        function updateSelectionBanner() {
+          var p = getProcedure(selectedProcedureId);
+          if (!p) {
+            banner.hidden = true;
+            hiddenProcId.value = "";
+            return;
+          }
+          banner.hidden = false;
+          banner.innerHTML =
+            "Selected: <span>" +
+            escapeHtml(p.name) +
+            "</span> — " +
+            escapeHtml(String(p.price)) +
+            (p.duration && p.duration !== "—"
+              ? " · " + escapeHtml(String(p.duration)) + " min"
+              : "");
+          hiddenProcId.value = p.id;
+        }
+
+        function renderChips() {
+          chipHost.innerHTML = "";
+          var list = visibleProcedures(true);
+          if (!list.length) {
+            chipHost.innerHTML =
+              '<p class="empty-state" style="padding:1rem">No matching procedures. Clear the search, pick “All”, or add rows in Procedures.</p>';
+            selectedProcedureId = "";
+            updateSelectionBanner();
+            syncSlotActive();
+            return;
+          }
+
+          var mustPickFirst =
+            !selectedProcedureId ||
+            !list.some(function (x) {
+              return x.id === selectedProcedureId;
+            });
+          if (mustPickFirst) {
+            selectedProcedureId = list[0].id;
+            updateSelectionBanner();
+          }
+          var groups = {};
+          list.forEach(function (p) {
+            var k = p.category || "other";
+            if (!groups[k]) groups[k] = [];
+            groups[k].push(p);
+          });
+          CAT_IDS.forEach(function (cid) {
+            var arr = groups[cid];
+            if (!arr || !arr.length) return;
+            var wrap = document.createElement("div");
+            wrap.className = "chip-group";
+            var title = document.createElement("div");
+            title.className = "chip-group-title";
+            title.textContent = CATEGORIES.find(function (x) {
+              return x.id === cid;
+            }).label.replace(/&amp;/g, "&");
+            var grid = document.createElement("div");
+            grid.className = "chip-grid";
+            arr.forEach(function (p) {
+              var btn = document.createElement("button");
+              btn.type = "button";
+              btn.className = "btn-chip " + catClass(p.category);
+              btn.dataset.id = p.id;
+              btn.setAttribute("aria-pressed", p.id === selectedProcedureId ? "true" : "false");
+              btn.innerHTML =
+                escapeHtml(p.name) +
+                '<span class="chip-meta">' +
+                escapeHtml(String(p.price)) +
+                (p.duration && String(p.duration).length
+                  ? " · " + escapeHtml(String(p.duration)) + " min"
+                  : "") +
+                "</span>";
+              btn.addEventListener("click", function () {
+                selectedProcedureId = p.id;
+                chipHost.querySelectorAll(".btn-chip").forEach(function (el) {
+                  el.setAttribute("aria-pressed", el.dataset.id === selectedProcedureId ? "true" : "false");
+                  el.classList.toggle("is-selected", el.dataset.id === selectedProcedureId);
+                });
+                updateSelectionBanner();
+              });
+              if (p.id === selectedProcedureId) btn.classList.add("is-selected");
+              grid.appendChild(btn);
+            });
+            wrap.appendChild(title);
+            wrap.appendChild(grid);
+            chipHost.appendChild(wrap);
+          });
+        }
+
+        function buildTimeSlots() {
+          var out = [];
+          for (var h = 9; h <= 18; h++) {
+            for (var m = 0; m < 60; m += 15) {
+              if (h === 18 && m > 0) break;
+              var hh = h < 10 ? "0" + h : String(h);
+              var mm = m < 10 ? "0" + m : String(m);
+              out.push(hh + ":" + mm);
+            }
+          }
+          return out;
+        }
+
+        var TIME_SLOTS = buildTimeSlots();
+
+        function renderSlotBar() {
+          slotBar.innerHTML = "";
+          TIME_SLOTS.forEach(function (t) {
+            var b = document.createElement("button");
+            b.type = "button";
+            b.className = "btn-slot";
+            b.textContent = t;
+            b.dataset.time = t;
+            b.addEventListener("click", function () {
+              document.getElementById("appt-time").value = t;
+              syncSlotActive();
+            });
+            slotBar.appendChild(b);
+          });
+          syncSlotActive();
+        }
+
+        function syncSlotActive() {
+          var v = document.getElementById("appt-time").value;
+          slotBar.querySelectorAll(".btn-slot").forEach(function (b) {
+            b.classList.toggle("is-active", b.dataset.time === v);
+          });
+        }
+
+        function renderDateQuick() {
+          dateQuickBar.innerHTML = "";
+          function addDays(base, n) {
+            var d = new Date(base.getTime());
+            d.setDate(d.getDate() + n);
+            return d.toISOString().slice(0, 10);
+          }
+          var today = new Date();
+          var specs = [
+            { label: "Today", n: 0 },
+            { label: "Tomorrow", n: 1 },
+            { label: "+2 days", n: 2 },
+            { label: "+3 days", n: 3 },
+            { label: "Next week", n: 7 },
+            { label: "+14 days", n: 14 },
+          ];
+          specs.forEach(function (s) {
+            var b = document.createElement("button");
+            b.type = "button";
+            b.className = "btn-slot";
+            b.textContent = s.label;
+            b.addEventListener("click", function () {
+              document.getElementById("appt-date").value = addDays(today, s.n);
+            });
+            dateQuickBar.appendChild(b);
+          });
+        }
+
+        function renderPresets() {
+          presetHost.innerHTML = "";
+          PRESETS.forEach(function (pr) {
+            var b = document.createElement("button");
+            b.type = "button";
+            b.className = "btn-preset";
+            b.textContent = pr.name + " (" + pr.price + ")";
+            b.addEventListener("click", function () {
+              var exists = procedures.some(function (x) {
+                return x.name.toLowerCase() === pr.name.toLowerCase();
+              });
+              if (exists) return;
+              procedures.push({
+                id: uid(),
+                category: pr.category,
+                name: pr.name,
+                price: String(pr.price),
+                duration: String(pr.duration || ""),
+              });
+              saveJson(STORAGE_PROCEDURES, procedures);
+              renderChips();
+              renderTable();
+              renderStats();
+            });
+          });
+        }
+
+        function syncNewProcCatButtons() {
+          newProcCatRow.querySelectorAll(".btn-cat").forEach(function (el) {
+            el.setAttribute("aria-pressed", el.dataset.cat === newProcCategory ? "true" : "false");
+          });
+        }
+
+        function renderNewProcCatRow() {
+          newProcCatRow.innerHTML = "";
+          CAT_IDS.forEach(function (cid) {
+            var meta = CATEGORIES.find(function (x) {
+              return x.id === cid;
+            });
+            var b = document.createElement("button");
+            b.type = "button";
+            b.className = meta.className;
+            b.dataset.cat = cid;
+            b.setAttribute("aria-pressed", cid === newProcCategory ? "true" : "false");
+            b.textContent = meta.label.replace(/&amp;/g, "&");
+            b.addEventListener("click", function () {
+              newProcCategory = cid;
+              syncNewProcCatButtons();
+            });
+            newProcCatRow.appendChild(b);
+          });
+        }
+
+        function renderTable() {
+          tbody.innerHTML = "";
+          var rows = visibleProcedures(false);
+          rows.forEach(function (p) {
+            var tr = document.createElement("tr");
+            tr.dataset.id = p.id;
+
+            var tdCat = document.createElement("td");
+            var pills = document.createElement("div");
+            pills.className = "cat-pills";
+            CAT_IDS.forEach(function (cid) {
+              var meta = CATEGORIES.find(function (x) {
+                return x.id === cid;
+              });
+              var pb = document.createElement("button");
+              pb.type = "button";
+              pb.className = "btn-pill";
+              pb.setAttribute("aria-pressed", p.category === cid ? "true" : "false");
+              pb.textContent = meta.label.charAt(0);
+              pb.title = meta.label.replace(/&amp;/g, "&");
+              pb.addEventListener("click", function () {
+                p.category = cid;
+                saveJson(STORAGE_PROCEDURES, procedures);
+                renderTable();
+                renderChips();
+              });
+              pills.appendChild(pb);
+            });
+            tdCat.appendChild(pills);
+
+            var tdName = document.createElement("td");
+            var inName = document.createElement("input");
+            inName.className = "inline";
+            inName.value = p.name;
+            inName.addEventListener("change", function () {
+              p.name = inName.value.trim() || p.name;
+              saveJson(STORAGE_PROCEDURES, procedures);
+              renderChips();
+            });
+            tdName.appendChild(inName);
+
+            var tdDur = document.createElement("td");
+            var inDur = document.createElement("input");
+            inDur.className = "inline";
+            inDur.placeholder = "min";
+            inDur.value = p.duration == null ? "" : String(p.duration);
+            inDur.addEventListener("change", function () {
+              p.duration = inDur.value.trim();
+              saveJson(STORAGE_PROCEDURES, procedures);
+              renderChips();
+            });
+            tdDur.appendChild(inDur);
+
+            var tdPrice = document.createElement("td");
+            var inPrice = document.createElement("input");
+            inPrice.className = "inline";
+            inPrice.value = p.price == null ? "" : String(p.price);
+            inPrice.addEventListener("change", function () {
+              p.price = inPrice.value.trim();
+              saveJson(STORAGE_PROCEDURES, procedures);
+              renderChips();
+            });
+            tdPrice.appendChild(inPrice);
+
+            var tdNudge = document.createElement("td");
+            tdNudge.className = "narrow";
+            var nudge = document.createElement("div");
+            nudge.className = "price-nudge";
+            [-20, -10, -5, -1, 1, 5, 10, 20].forEach(function (delta) {
+              var nb = document.createElement("button");
+              nb.type = "button";
+              nb.className = "btn-nudge";
+              nb.textContent = (delta > 0 ? "+" : "") + delta;
+              nb.addEventListener("click", function () {
+                var cur = parsePrice(inPrice.value);
+                var next = Math.max(0, cur + delta);
+                inPrice.value = formatMoney(next);
+                p.price = inPrice.value;
+                saveJson(STORAGE_PROCEDURES, procedures);
+                renderChips();
+              });
+              nudge.appendChild(nb);
+            });
+            tdNudge.appendChild(nudge);
+
+            var tdAct = document.createElement("td");
+            tdAct.className = "narrow";
+            var del = document.createElement("button");
+            del.type = "button";
+            del.className = "btn btn-danger";
+            del.textContent = "Delete";
+            del.addEventListener("click", function () {
+              procedures = procedures.filter(function (x) {
+                return x.id !== p.id;
+              });
+              if (selectedProcedureId === p.id) selectedProcedureId = "";
+              saveJson(STORAGE_PROCEDURES, procedures);
+              renderChips();
+              renderTable();
+              renderStats();
+            });
+            tdAct.appendChild(del);
+
+            tr.appendChild(tdCat);
+            tr.appendChild(tdName);
+            tr.appendChild(tdDur);
+            tr.appendChild(tdPrice);
+            tr.appendChild(tdNudge);
+            tr.appendChild(tdAct);
+            tbody.appendChild(tr);
+          });
+
+          syncAdminCatButtons();
+        }
+
+        function apptSortKey(a) {
+          return (a.date || "") + "T" + (a.time || "00:00");
+        }
+
+        function isPastAppointment(a) {
+          var key = apptSortKey(a);
+          var t = new Date(key.length <= 10 ? key + "T23:59:59" : key);
+          return t < new Date();
+        }
+
+        function renderAppointments() {
+          apptList.innerHTML = "";
+          var sorted = appointments.slice().sort(function (x, y) {
+            return apptSortKey(x).localeCompare(apptSortKey(y));
+          });
+
+          sorted.forEach(function (a) {
+            var past = isPastAppointment(a);
+            var conflict = appointments.filter(function (x) {
+              return x.date === a.date && x.time === a.time;
+            }).length > 1;
+            var li = document.createElement("li");
+            li.className =
+              "appointment-item" +
+              (past ? " appointment-past" : "") +
+              (conflict ? " appointment-conflict" : "");
+            var line =
+              formatDate(a.date) +
+              " · " +
+              (a.time || "") +
+              (a.service ? " · " + escapeHtml(a.service) : "");
+
+            li.innerHTML =
+              '<div><span class="appointment-name">' +
+              escapeHtml(a.clientName || "Client") +
+              '</span> <span class="badge">' +
+              (past ? "Past" : "Upcoming") +
+              "</span>" +
+              (conflict ? ' <span class="badge badge-warning">Same time</span>' : "") +
+              "</div>" +
+              '<div class="appointment-meta"><span>' +
+              line +
+              "</span>" +
+              (a.phone ? "<span>Tel: " + escapeHtml(a.phone) + "</span>" : "") +
+              "</div>" +
+              (a.notes
+                ? '<div class="appointment-meta" style="margin-top:0.25rem">' +
+                  escapeHtml(a.notes) +
+                  "</div>"
+                : "") +
+              '<div style="margin-top:0.5rem"><button type="button" class="btn btn-danger" data-id="' +
+              escapeAttr(a.id) +
+              '">Remove</button></div>';
+
+            apptList.appendChild(li);
+          });
+
+          apptEmpty.hidden = sorted.length > 0;
+
+          apptList.querySelectorAll("button[data-id]").forEach(function (btn) {
+            btn.addEventListener("click", function () {
+              var id = btn.getAttribute("data-id");
+              appointments = appointments.filter(function (x) {
+                return x.id !== id;
+              });
+              saveJson(STORAGE_APPTS, appointments);
+              renderAppointments();
+              renderStats();
+              setFormStatus("Appointment removed.", false);
+            });
+          });
+
+          renderStats();
+        }
+
+        function formatDate(iso) {
+          if (!iso) return "";
+          var parts = iso.split("-");
+          if (parts.length !== 3) return iso;
+          var months = [
+            "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+            "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+          ];
+          var m = parseInt(parts[1], 10) - 1;
+          return months[m] + " " + parseInt(parts[2], 10) + ", " + parts[0];
+        }
+
+        apptForm.addEventListener("submit", function (e) {
+          e.preventDefault();
+          var proc = getProcedure(selectedProcedureId);
+          if (!proc) {
+            alert("Choose a procedure chip first.");
+            setFormStatus("Choose a procedure before saving.", true);
+            return;
+          }
+          var name = document.getElementById("client-name").value.trim();
+          var phone = document.getElementById("client-phone").value.trim();
+          var date = document.getElementById("appt-date").value;
+          var time = document.getElementById("appt-time").value;
+          var notes = document.getElementById("notes").value.trim();
+          if (!name || !date || !time) {
+            setFormStatus("Please fill in client name, date, and time.", true);
+            return;
+          }
+          if (hasAppointmentConflict(date, time)) {
+            var ok = confirm("There is already an appointment at this date and time. Save another one anyway?");
+            if (!ok) {
+              setFormStatus("Choose a different time to avoid a double booking.", true);
+              return;
+            }
+          }
+
+          var serviceLabel = proc.name + " — " + String(proc.price);
+          appointments.push({
+            id: uid(),
+            clientName: name,
+            phone: phone,
+            procedureId: proc.id,
+            service: serviceLabel,
+            date: date,
+            time: time,
+            notes: notes,
+          });
+          saveJson(STORAGE_APPTS, appointments);
+          apptForm.reset();
+          var today = new Date().toISOString().slice(0, 10);
+          document.getElementById("appt-date").value = today;
+          document.getElementById("appt-time").value = "10:00";
+          syncSlotActive();
+          renderAppointments();
+          setFormStatus("Appointment saved.", false);
+        });
+
+        addForm.addEventListener("submit", function (e) {
+          e.preventDefault();
+          var n = document.getElementById("new-proc-name").value.trim();
+          var pr = document.getElementById("new-proc-price").value.trim();
+          if (!n) return;
+          procedures.push({
+            id: uid(),
+            category: newProcCategory,
+            name: n,
+            price: pr || "—",
+            duration: "",
+          });
+          saveJson(STORAGE_PROCEDURES, procedures);
+          document.getElementById("new-proc-name").value = "";
+          document.getElementById("new-proc-price").value = "";
+          renderChips();
+          renderTable();
+          renderStats();
+        });
+
+        document.getElementById("appt-time").addEventListener("input", syncSlotActive);
+        procSearchInput.addEventListener("input", function () {
+          searchAppt = procSearchInput.value;
+          renderChips();
+        });
+        adminSearchInput.addEventListener("input", function () {
+          searchAdmin = adminSearchInput.value;
+          renderTable();
+        });
+
+        renderCategoryRow(apptCatHost, filterAppt, function (id) {
+          filterAppt = id;
+          syncApptCatButtons();
+          renderChips();
+        });
+        renderCategoryRow(adminCatHost, filterAdmin, function (id) {
+          filterAdmin = id;
+          renderTable();
+        });
+
+        document.getElementById("tool-today").addEventListener("click", function () {
+          document.getElementById("appt-date").value = new Date().toISOString().slice(0, 10);
+        });
+        document.getElementById("tool-tomorrow").addEventListener("click", function () {
+          var d = new Date();
+          d.setDate(d.getDate() + 1);
+          document.getElementById("appt-date").value = d.toISOString().slice(0, 10);
+        });
+        document.getElementById("tool-week").addEventListener("click", function () {
+          var d = new Date();
+          d.setDate(d.getDate() + 7);
+          document.getElementById("appt-date").value = d.toISOString().slice(0, 10);
+        });
+        document.getElementById("tool-early").addEventListener("click", function () {
+          document.getElementById("appt-time").value = "09:00";
+          syncSlotActive();
+        });
+        document.getElementById("tool-lunch").addEventListener("click", function () {
+          document.getElementById("appt-time").value = "12:30";
+          syncSlotActive();
+        });
+        document.getElementById("tool-late").addEventListener("click", function () {
+          document.getElementById("appt-time").value = "17:00";
+          syncSlotActive();
+        });
+        document.getElementById("tool-clear-appt").addEventListener("click", function () {
+          apptForm.reset();
+          var today = new Date().toISOString().slice(0, 10);
+          document.getElementById("appt-date").value = today;
+          document.getElementById("appt-time").value = "10:00";
+          document.getElementById("notes").value = "";
+          syncSlotActive();
+          setFormStatus("Form cleared.", false);
+        });
+
+        document.getElementById("tool-export").addEventListener("click", function () {
+          var blob = new Blob(
+            [
+              JSON.stringify(
+                { procedures: procedures, appointments: appointments },
+                null,
+                2
+              ),
+            ],
+            { type: "application/json" }
+          );
+          var a = document.createElement("a");
+          a.href = URL.createObjectURL(blob);
+          a.download = "clinic-crm-backup.json";
+          a.click();
+          URL.revokeObjectURL(a.href);
+        });
+
+        document.getElementById("tool-import").addEventListener("change", function (ev) {
+          var f = ev.target.files[0];
+          if (!f) return;
+          var reader = new FileReader();
+          reader.onload = function () {
+            try {
+              var data = JSON.parse(reader.result);
+              if (data.procedures && Array.isArray(data.procedures)) {
+                procedures = data.procedures;
+                saveJson(STORAGE_PROCEDURES, procedures);
+              }
+              if (data.appointments && Array.isArray(data.appointments)) {
+                appointments = data.appointments;
+                saveJson(STORAGE_APPTS, appointments);
+              }
+              selectedProcedureId = "";
+              renderChips();
+              renderTable();
+              renderAppointments();
+              renderStats();
+              setFormStatus("Backup imported.", false);
+            } catch (err) {
+              alert("Could not import file.");
+            }
+            ev.target.value = "";
+          };
+          reader.readAsText(f);
+        });
+
+        document.getElementById("tool-seed").addEventListener("click", function () {
+          if (!confirm("Replace all procedures with the built-in demo list? Appointments stay as they are.")) return;
+          procedures = DEFAULT_PROCEDURES.map(function (p) {
+            return {
+              id: uid(),
+              category: p.category,
+              name: p.name,
+              price: String(p.price),
+              duration: String(p.duration || ""),
+            };
+          });
+          saveJson(STORAGE_PROCEDURES, procedures);
+          selectedProcedureId = "";
+          renderChips();
+          renderTable();
+          renderStats();
+        });
+
+        var today = new Date().toISOString().slice(0, 10);
+        document.getElementById("appt-date").value = today;
+        document.getElementById("appt-time").value = "10:00";
+
+        renderSlotBar();
+        renderDateQuick();
+        renderPresets();
+        renderNewProcCatRow();
+        renderChips();
+        renderTable();
+        renderAppointments();
+        renderStats();
+        updateSelectionBanner();
+      })();
+    </script>
+  </body>
+</html>
