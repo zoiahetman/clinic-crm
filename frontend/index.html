@@ -192,12 +192,63 @@
             <div class="cat-row" id="new-proc-cat-row"></div>
           </div>
         </section>
+
       </main>
 
       <p class="hint">
-        Data stays in this browser (local storage). Export occasionally as a backup file.
+        Data is synchronized with Supabase. Export JSON remains available as a manual backup.
       </p>
     </div>
+
+    <section class="ai-widget" id="ai-widget" aria-label="Consultant chat">
+      <div class="ai-window" id="ai-window">
+        <div class="ai-card-head">
+          <h2>Consultant</h2>
+          <div class="ai-head-actions">
+            <span class="ai-status" id="ai-status">Ready</span>
+            <button type="button" class="ai-collapse" id="ai-collapse" aria-label="Collapse chat">×</button>
+          </div>
+        </div>
+
+        <div class="ai-prompts" aria-label="Suggested questions">
+          <button type="button" class="btn-mini ai-prompt" data-prompt="A client has clogged pores and oily skin. Which facial should I recommend and why?">Acne / pores</button>
+          <button type="button" class="btn-mini ai-prompt" data-prompt="What do lash lift, brow tint, and brow shaping include, and what do they cost?">Brows &amp; lashes</button>
+          <button type="button" class="btn-mini ai-prompt" data-prompt="A client wants smoother legs before vacation. Compare the hair removal options and costs.">Vacation prep</button>
+          <button type="button" class="btn-mini ai-prompt" data-prompt="Recommend a treatment plan for dry, dull facial skin with a medium budget.">Dry skin</button>
+        </div>
+
+        <div class="ai-chat" id="ai-chat" aria-live="polite">
+          <div class="ai-message ai-message-agent">
+            Tell me what the client needs, and I will suggest suitable treatments from your catalog.
+          </div>
+        </div>
+
+        <form id="ai-form" class="ai-form">
+          <label for="ai-question">Message</label>
+          <textarea
+            id="ai-question"
+            rows="3"
+            placeholder="Example: A client has sensitive skin and blackheads. Which treatment should I suggest?"
+          ></textarea>
+          <div class="form-actions ai-actions">
+            <button type="submit" class="btn btn-primary">Send</button>
+            <button type="button" class="btn btn-ghost" id="ai-clear">Clear</button>
+          </div>
+        </form>
+      </div>
+
+      <button
+        type="button"
+        class="ai-fab"
+        id="ai-toggle"
+        aria-label="Open consultant chat"
+        aria-expanded="true"
+        aria-controls="ai-window"
+        hidden
+      >
+        Consultant
+      </button>
+    </section>
 
     <footer class="app-footer">Clinic CRM — procedures, chips &amp; slot buttons</footer>
 
@@ -299,6 +350,7 @@
 
         function saveJson(key, data) {
           localStorage.setItem(key, JSON.stringify(data));
+          scheduleDatabaseSync();
         }
 
         function uid() {
@@ -328,6 +380,8 @@
 
         var procedures = loadProcedures();
         var appointments = loadJson(STORAGE_APPTS, []);
+        var databaseReady = false;
+        var databaseSyncTimer = null;
 
         var filterAppt = "all";
         var filterAdmin = "all";
@@ -360,15 +414,88 @@
         var statUpcoming = document.getElementById("stat-upcoming");
         var statToday = document.getElementById("stat-today");
         var statProcedures = document.getElementById("stat-procedures");
+        var aiForm = document.getElementById("ai-form");
+        var aiQuestion = document.getElementById("ai-question");
+        var aiChat = document.getElementById("ai-chat");
+        var aiStatus = document.getElementById("ai-status");
+        var aiWindow = document.getElementById("ai-window");
+        var aiToggle = document.getElementById("ai-toggle");
+        var aiCollapse = document.getElementById("ai-collapse");
+
+        function dataApiUrl() {
+          return window.location.protocol === "file:"
+            ? "http://127.0.0.1:3000/api/data"
+            : "/api/data";
+        }
+
+        async function syncDatabase() {
+          if (!databaseReady) return;
+          try {
+            var response = await fetch(dataApiUrl(), {
+              method: "PUT",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                procedures: procedures,
+                appointments: appointments,
+              }),
+            });
+            var result = await response.json().catch(function () {
+              return {};
+            });
+            if (!response.ok) throw new Error(result.error || "Database sync failed.");
+          } catch (err) {
+            console.error(err);
+            setFormStatus("Supabase sync failed. Local backup is still available.", true);
+          }
+        }
+
+        function scheduleDatabaseSync() {
+          if (!databaseReady) return;
+          clearTimeout(databaseSyncTimer);
+          databaseSyncTimer = setTimeout(syncDatabase, 250);
+        }
+
+        async function hydrateFromDatabase() {
+          try {
+            var response = await fetch(dataApiUrl());
+            var data = await response.json().catch(function () {
+              return {};
+            });
+            if (!response.ok) throw new Error(data.error || "Database load failed.");
+
+            var hasRemoteData =
+              (Array.isArray(data.procedures) && data.procedures.length) ||
+              (Array.isArray(data.appointments) && data.appointments.length);
+            if (hasRemoteData) {
+              procedures = Array.isArray(data.procedures) ? data.procedures : [];
+              appointments = Array.isArray(data.appointments) ? data.appointments : [];
+              localStorage.setItem(STORAGE_PROCEDURES, JSON.stringify(procedures));
+              localStorage.setItem(STORAGE_APPTS, JSON.stringify(appointments));
+            }
+
+            databaseReady = true;
+            if (!hasRemoteData) await syncDatabase();
+            selectedProcedureId = "";
+            renderChips();
+            renderTable();
+            renderAppointments();
+            renderStats();
+            updateSelectionBanner();
+          } catch (err) {
+            console.error(err);
+            setFormStatus("Using local data because Supabase is unavailable.", true);
+          }
+        }
 
         function setTab(which) {
           var ap = which === "appts";
-          tabAppts.setAttribute("aria-selected", ap);
-          tabProc.setAttribute("aria-selected", !ap);
+          var pr = which === "procedures";
+          tabAppts.setAttribute("aria-selected", ap ? "true" : "false");
+          tabProc.setAttribute("aria-selected", pr ? "true" : "false");
           panelAppts.classList.toggle("active", ap);
-          panelProc.classList.toggle("active", !ap);
+          panelProc.classList.toggle("active", pr);
           panelAppts.hidden = !ap;
-          panelProc.hidden = ap;
+          panelProc.hidden = !pr;
         }
 
         tabAppts.addEventListener("click", function () {
@@ -396,6 +523,62 @@
         function formatMoney(n) {
           if (isNaN(n)) return "—";
           return n === Math.floor(n) ? String(Math.round(n)) : n.toFixed(2);
+        }
+
+        function addAiMessage(text, who) {
+          var div = document.createElement("div");
+          div.className = "ai-message " + (who === "user" ? "ai-message-user" : "ai-message-agent");
+          div.textContent = text;
+          aiChat.appendChild(div);
+          aiChat.scrollTop = aiChat.scrollHeight;
+        }
+
+        function setAiLoading(isLoading, message) {
+          aiStatus.textContent = message || (isLoading ? "Thinking" : "Ready");
+          aiStatus.classList.toggle("is-loading", !!isLoading);
+          aiForm.querySelector("button[type='submit']").disabled = !!isLoading;
+        }
+
+        function setAiOpen(isOpen) {
+          aiWindow.hidden = !isOpen;
+          aiToggle.hidden = isOpen;
+          aiToggle.setAttribute("aria-expanded", isOpen ? "true" : "false");
+          aiToggle.setAttribute("aria-label", isOpen ? "Close consultant chat" : "Open consultant chat");
+          if (isOpen) {
+            setTimeout(function () {
+              aiQuestion.focus();
+            }, 0);
+          }
+        }
+
+        function consultantApiUrl() {
+          return window.location.protocol === "file:"
+            ? "http://127.0.0.1:3000/api/clinic-agent"
+            : "/api/clinic-agent";
+        }
+
+        async function askClinicAgent(question) {
+          addAiMessage(question, "user");
+          setAiLoading(true, "Thinking");
+          try {
+            var res = await fetch(consultantApiUrl(), {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                message: question,
+                procedures: procedures,
+              }),
+            });
+            var data = await res.json().catch(function () {
+              return {};
+            });
+            if (!res.ok) throw new Error(data.error || "The adviser is unavailable.");
+            addAiMessage(data.answer || "No answer returned.", "agent");
+            setAiLoading(false, "Ready");
+          } catch (err) {
+            addAiMessage(err.message || "The adviser could not answer right now.", "agent");
+            setAiLoading(false, "Offline");
+          }
         }
 
         function getProcedure(id) {
@@ -953,6 +1136,32 @@
           searchAdmin = adminSearchInput.value;
           renderTable();
         });
+        aiForm.addEventListener("submit", function (e) {
+          e.preventDefault();
+          var question = aiQuestion.value.trim();
+          if (!question) return;
+          aiQuestion.value = "";
+          askClinicAgent(question);
+        });
+        document.getElementById("ai-clear").addEventListener("click", function () {
+          aiChat.innerHTML =
+            '<div class="ai-message ai-message-agent">Tell me what the client needs, and I will suggest suitable treatments from your catalog.</div>';
+          aiQuestion.value = "";
+          setAiLoading(false, "Ready");
+        });
+        document.querySelectorAll(".ai-prompt").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            setAiOpen(true);
+            aiQuestion.value = btn.dataset.prompt || "";
+            aiQuestion.focus();
+          });
+        });
+        aiToggle.addEventListener("click", function () {
+          setAiOpen(aiWindow.hidden);
+        });
+        aiCollapse.addEventListener("click", function () {
+          setAiOpen(false);
+        });
 
         renderCategoryRow(apptCatHost, filterAppt, function (id) {
           filterAppt = id;
@@ -1077,6 +1286,7 @@
         renderAppointments();
         renderStats();
         updateSelectionBanner();
+        hydrateFromDatabase();
       })();
     </script>
   </body>

@@ -15,38 +15,63 @@
 - עריכת שם טיפול, קטגוריה, מחיר ומשך טיפול.
 - הוספת טיפולים חדשים או טיפולים מוכנים מראש.
 - ייבוא וייצוא נתונים כקובץ JSON לגיבוי.
-- שמירת נתונים בדפדפן באמצעות `localStorage`.
+- שמירת טיפולים ותורים ב-Supabase עם גיבוי מקומי ב-`localStorage`.
 
 ## מבנה הקבצים
 
 ```text
 clinic-crm/
-├── index.html
-├── styles.css
+├── backend/
+│   ├── Dockerfile
+│   ├── main.py
+│   ├── railway.toml
+│   └── requirements.txt
+├── frontend/
+│   ├── Dockerfile
+│   ├── default.conf.template
+│   ├── index.html
+│   ├── railway.toml
+│   └── styles.css
+├── supabase/
 └── README.md
 ```
 
 ## הרצה
 
-אין צורך בהתקנת תלויות או בשרת backend.
+לשימוש רגיל עם חלון `Consultant` צריך שרת FastAPI קטן, כדי שמפתח ה-OpenAI לא ייחשף בדפדפן.
 
-פתחו את הקובץ `index.html` בדפדפן:
-
-```bash
-open index.html
-```
-
-אפשר גם להריץ שרת סטטי מקומי אם רוצים:
+התקנה:
 
 ```bash
-python3 -m http.server 8000
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r backend/requirements.txt
 ```
 
-ואז לפתוח בדפדפן:
+הגדירו מפתח API בקובץ `.env` לפי `.env.example`:
 
 ```text
-http://localhost:8000
+OPENAI_API_KEY=your_openai_api_key_here
 ```
+
+הרצה:
+
+```bash
+uvicorn backend.main:app --reload --port 3000
+```
+
+ה-frontend נפרס בנפרד דרך Nginx ב-Railway ומעביר בקשות `/api` ל-backend.
+
+בלי `.env`, האתר עדיין נטען, אבל חלון `Consultant` יחזיר הודעה שחסר `OPENAI_API_KEY`.
+
+לסנכרון הנתונים עם Supabase הוסיפו ל-`.env`:
+
+```text
+SUPABASE_URL=https://your-project-ref.supabase.co
+SUPABASE_SECRET_KEY=your_server_only_secret_key
+```
+
+המפתח הסודי נשאר בשרת FastAPI ואינו נשלח לדפדפן.
 
 ## שימוש בסיסי
 
@@ -55,6 +80,44 @@ http://localhost:8000
 3. ממלאים שם לקוח, טלפון והערות.
 4. לוחצים `Save appointment`.
 5. במסך `Procedures & prices` אפשר לעדכן את קטלוג הטיפולים, המחירים והקטגוריות.
+6. בחלון `Consultant` אפשר לשאול על סוגי טיפולים, מחירים, מה כל טיפול כולל, והמלצה לפי בעיית לקוח. הסוכן משתמש בקטלוג הטיפולים העדכני ששמור בדפדפן.
+
+## חיבור Telegram
+
+השרת כולל webhook לבוט Telegram באותו יועץ:
+
+```text
+POST /api/telegram/webhook
+```
+
+הוסיפו ל-`.env`:
+
+```text
+TELEGRAM_BOT_TOKEN=your_telegram_bot_token
+TELEGRAM_WEBHOOK_SECRET=choose_a_random_secret
+```
+
+הריצו את FastAPI:
+
+```bash
+uvicorn backend.main:app --reload --host 127.0.0.1 --port 3000
+```
+
+לבדיקה מקומית צריך URL ציבורי עם HTTPS, למשל:
+
+```bash
+ngrok http 3000
+```
+
+אחרי ש-ngrok נותן URL, רשמו webhook ב-Telegram:
+
+```bash
+curl -X POST "https://api.telegram.org/botYOUR_TELEGRAM_BOT_TOKEN/setWebhook" \
+  -d "url=https://YOUR_NGROK_DOMAIN/api/telegram/webhook" \
+  -d "secret_token=choose_a_random_secret"
+```
+
+אם לא משתמשים ב-`TELEGRAM_WEBHOOK_SECRET`, אפשר להשאיר אותו ריק ולהסיר את `secret_token` מהפקודה.
 
 ## גיבוי ושחזור
 
@@ -70,8 +133,12 @@ http://localhost:8000
 - HTML
 - CSS
 - JavaScript
-- Browser LocalStorage
+- Python
+- FastAPI
+- OpenAI Python SDK
+- Supabase Postgres
+- Browser LocalStorage fallback
 
 ## הערות
 
-הפרויקט עובד כולו בצד הלקוח. אין מסד נתונים חיצוני, אין התחברות משתמשים, ואין סנכרון בין דפדפנים או מחשבים שונים.
+התורים והטיפולים נשמרים ב-Supabase ומסתנכרנים דרך שרת FastAPI. אין עדיין מסך התחברות משתמשים, ולכן יש להגן על פריסת השרת לפני חשיפה ציבורית.
